@@ -19,7 +19,7 @@ function tr(lang, key, vars) {
 }
 
 // Bump SW_VERSION whenever behaviour changes; the build appends a content revision.
-var SW_VERSION = 2;
+var SW_VERSION = 3;
 var CACHE = 'fridge-v' + SW_VERSION + '-__REVISION__';
 var DAY = 86400000;
 var SCOPE = self.registration.scope;
