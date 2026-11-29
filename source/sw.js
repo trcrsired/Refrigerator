@@ -18,7 +18,9 @@ function tr(lang, key, vars) {
   return text;
 }
 
-var CACHE = 'fridge-v1';
+// Bump SW_VERSION whenever behaviour changes; the build appends a content revision.
+var SW_VERSION = 2;
+var CACHE = 'fridge-v' + SW_VERSION + '-__REVISION__';
 var DAY = 86400000;
 var SCOPE = self.registration.scope;
 var ASSETS = [

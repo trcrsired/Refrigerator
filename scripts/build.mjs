@@ -110,7 +110,7 @@ for (const file of ['index.html', 'help/index.html', 'settings/index.html', 'buy
 }
 const cacheRevision = hash.digest('hex').slice(0, 10);
 const swPath = path.join(docs, 'sw.js');
-const sw = (await readFile(swPath, 'utf8')).replace('fridge-v1', `fridge-${cacheRevision}`);
+const sw = (await readFile(swPath, 'utf8')).replace('__REVISION__', cacheRevision);
 await writeFile(swPath, sw + '\n');
 
 for (const [name, size] of built.sort((a, b) => a[0].localeCompare(b[0]))) {

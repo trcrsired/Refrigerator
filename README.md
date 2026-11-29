@@ -19,7 +19,7 @@ npm run serve      # serve /docs at http://localhost:8080
 npm run icons      # regenerate the PNG icons (requires Pillow)
 ```
 
-`npm run build` walks `source/` recursively and mirrors it into `docs/`, minifying HTML (`html-minifier-terser`), CSS (`clean-css`) and JS (`terser`, with variable mangling), writing a minified web manifest, and tying the service-worker cache name to a hash of the built assets so updates always refresh the offline cache. `docs/` is cleaned on every build.
+`npm run build` walks `source/` recursively and mirrors it into `docs/`, minifying HTML (`html-minifier-terser`), CSS (`clean-css`) and JS (`terser`, with variable mangling), writing a minified web manifest, and tying the service-worker cache name to `SW_VERSION` plus a hash of the built assets so updates always refresh the offline cache. Bump `SW_VERSION` in `source/sw.js` when service-worker behaviour changes. `docs/` is cleaned on every build.
 
 ### Routing
 
@@ -33,6 +33,7 @@ To deploy on GitHub Pages, publish the `/docs` directory from the `main` branch.
 - **Dates** — the Added and Expires fields accept either **ISO 8601** strings or **Unix timestamps** (seconds or milliseconds). Both default to the current time; expiry defaults to exactly **7 days**. The `ISO`/`UNIX` button switches how all dates are entered and displayed.
 - **Price with currency** — ISO 4217 currency selector; values are formatted with `Intl.NumberFormat`.
 - **SI units only** — `kg`, `g`, `mg`, `L`, `mL`, plus a dimensionless count (`pcs`). Sorting is by **price per kilogram**; litres and counts are normalised at 1 L ≈ 1 kg, which is noted in the UI.
+- **Groups / packages** — mark an item as a group and add individual members inside it. The package price counts once in totals; members with no price are estimated proportionally by weight from the package price. Members can also be added later from the group card.
 - **Sorting & filtering** — price/kg ascending (default) or descending, soonest expiry, name, newest; plus free-text search and storage filters.
 - **More than a fridge** — every item has a storage location: Fridge, Freezer, Pantry or Other.
 - **Expiry alerts** — requesting notification permission enables local notifications for items expiring within 24 hours or already expired. Each item notifies once per state. The service worker also registers Periodic Background Sync (`expiry-check`, 12 h) where supported and handles push messages and notification clicks.

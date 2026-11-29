@@ -85,7 +85,22 @@
     cameraCanvas: $('#cameraCanvas'),
     cameraCapture: $('#cameraCapture'),
     cameraClose: $('#cameraClose'),
-    chooseShot: $('#chooseShot')
+    chooseShot: $('#chooseShot'),
+    groupToggle: $('#groupToggle'),
+    groupMembers: $('#groupMembers'),
+    memberPreviews: $('#memberPreviews'),
+    memberName: $('#memberName'),
+    memberQty: $('#memberQty'),
+    memberUnit: $('#memberUnit'),
+    memberPrice: $('#memberPrice'),
+    addMember: $('#addMember'),
+    memberModal: $('#memberModal'),
+    modalMemberName: $('#modalMemberName'),
+    modalMemberQty: $('#modalMemberQty'),
+    modalMemberUnit: $('#modalMemberUnit'),
+    modalMemberPrice: $('#modalMemberPrice'),
+    modalMemberAdd: $('#modalMemberAdd'),
+    modalMemberClose: $('#modalMemberClose')
   };
 
   var state = {
@@ -103,6 +118,8 @@
     profiles: [],
     activeProfile: 'default',
     pendingShots: [],
+    pendingMembers: [],
+    memberGroupId: null,
     outItemId: null,
     captureId: null,
     lastCheck: 0
@@ -228,11 +245,40 @@
     var totals = {};
     items.forEach(function (item) {
       var code = item.currency || 'USD';
-      totals[code] = (totals[code] || 0) + Number(item.price || 0);
+      totals[code] = (totals[code] || 0) + itemValue(item);
     });
     var codes = Object.keys(totals);
     if (!codes.length) return money(0, state.currency);
     return codes.map(function (code) { return money(totals[code], code); }).join(' · ');
+  }
+
+  function unitOptions() {
+    return Object.keys(UNITS).map(function (code) {
+      return '<option value="' + code + '">' + UNITS[code].label + '</option>';
+    }).join('');
+  }
+
+  function itemValue(item) {
+    if (!item.isGroup) return Number(item.price || 0);
+    var explicit = (item.children || []).reduce(function (sum, child) {
+      return sum + (child.price != null && child.price !== '' ? Number(child.price) : 0);
+    }, 0);
+    return Number(item.price) || explicit;
+  }
+
+  function childKg(child) {
+    var unit = UNITS[child.unit] || UNITS.pcs;
+    return Number(child.qty || 0) * unit.kg;
+  }
+
+  function childPrice(item, child) {
+    if (child.price != null && child.price !== '') {
+      return { text: money(Number(child.price), item.currency), estimate: false };
+    }
+    var children = item.children || [];
+    var total = children.reduce(function (sum, member) { return sum + childKg(member); }, 0);
+    if (!(total > 0) || !(Number(item.price) > 0)) return { text: t('priceUnknown'), estimate: false };
+    return { text: money(Number(item.price) * childKg(child) / total, item.currency), estimate: true };
   }
 
   function pricePerKg(item) {
@@ -411,15 +457,31 @@
         }).join('') + '</div>'
       : '';
     var out = !!item.takenOut;
-    var badge = out
+    var groupBadge = item.isGroup ? '<span class="tag tag--group">' + esc(t('group')) + '</span>' : '';
+    var badge = (out
       ? '<span class="tag out-badge">' + esc(t('takenOut')) + '</span>' +
         (item.wasted ? '<span class="tag out-badge">' + esc(t('wasted')) + '</span>' : '')
-      : '<span class="tag tag--' + loc + '">' + esc(locationLabel(loc)) + '</span>';
+      : '<span class="tag tag--' + loc + '">' + esc(locationLabel(loc)) + '</span>') + groupBadge;
     var note = out ? '<p class="out-note">' + esc(t('outNotice')) + '</p>' : '';
     var outButton = out
       ? ''
       : '<button class="icon-btn" type="button" data-act="out" data-id="' + id + '" aria-label="' + esc(t('takeOut')) + '" title="' + esc(t('takeOut')) + '">⇥</button>';
+    var memberButton = item.isGroup
+      ? '<button class="icon-btn" type="button" data-act="member" data-id="' + id + '" aria-label="' + esc(t('addMember')) + '" title="' + esc(t('addMember')) + '">＋</button>'
+      : '';
     var deleteLabel = t('deleteLabel');
+
+    var membersHTML = '';
+    if (item.isGroup && (item.children || []).length) {
+      membersHTML = '<div class="group-members">' + item.children.map(function (child) {
+        var price = childPrice(item, child);
+        return '<div class="group-member">' +
+          '<span class="group-member__name">' + esc(child.name) + '</span>' +
+          '<span class="tag">' + esc(child.qty) + ' ' + (UNITS[child.unit] || UNITS.pcs).label + '</span>' +
+          '<span class="group-member__price">' + (price.estimate ? '≈ ' : '') + esc(price.text) + '</span>' +
+          '</div>';
+      }).join('') + '</div>';
+    }
 
     return '<article class="item' + (exp.expired ? ' item--expired' : '') + (out ? ' item--out' : '') + '" data-id="' + id + '">' +
       '<div class="item__top">' +
@@ -428,11 +490,12 @@
             '<span class="tag">' + esc(item.qty) + ' ' + unit.label + '</span>' +
           '</div>' + note +
         '</div>' +
-        '<div class="item__price"><strong>' + money(item.price, item.currency) + '</strong>' +
+        '<div class="item__price"><strong>' + money(itemValue(item), item.currency) + '</strong>' +
           '<span title="Normalised to kilograms for sorting">' + esc(ppuText) + '</span>' +
         '</div>' +
       '</div>' +
       shotsHTML +
+      membersHTML +
       '<div class="item__foot">' +
         '<span class="exp ' + exp.cls + '">' + esc(exp.text) + '</span>' +
         '<span class="muted">' + esc(t('addedPrefix')) + esc(formatDate(item.addedAt)) + '</span>' +
@@ -440,6 +503,7 @@
           '<button class="icon-btn" type="button" data-act="edit" data-id="' + id + '" aria-label="' + esc(t('editLabel')) + '" title="' + esc(t('editLabel')) + '">✎</button>' +
           '<button class="icon-btn" type="button" data-act="share" data-id="' + id + '" aria-label="' + esc(t('shareLabel')) + '" title="' + esc(t('shareLabel')) + '">↗</button>' +
           outButton +
+          memberButton +
           '<button class="icon-btn icon-btn--danger" type="button" data-act="del" data-id="' + id + '" aria-label="' + esc(deleteLabel) + '" title="' + esc(deleteLabel) + '">✕</button>' +
         '</span>' +
       '</div>' +
@@ -522,6 +586,32 @@
       return '<span class="shot"><img src="' + esc(src) + '" alt="" data-preview="' + index + '">' +
         '<button type="button" data-remove-shot="' + index + '" aria-label="' + esc(t('removeShot')) + '">✕</button></span>';
     }).join('');
+  }
+
+  function renderMemberPreviews() {
+    if (!el.memberPreviews) return;
+    el.memberPreviews.innerHTML = state.pendingMembers.map(function (child, index) {
+      return '<span class="member-row"><span class="member-row__name">' + esc(child.name) + '</span>' +
+        '<span class="tag">' + esc(child.qty) + ' ' + (UNITS[child.unit] || UNITS.pcs).label + '</span>' +
+        (child.price != null && child.price !== ''
+          ? '<span class="group-member__price">' + esc(money(Number(child.price), state.currency)) + '</span>'
+          : '') +
+        '<button class="icon-btn" type="button" data-remove-member="' + index + '" aria-label="' + esc(t('removeMember')) + '">✕</button>' +
+        '</span>';
+    }).join('');
+  }
+
+  function addPendingMember(name, qty, unit, price) {
+    if (!name || !(qty > 0)) return false;
+    state.pendingMembers.push({
+      id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6),
+      name: name,
+      qty: qty,
+      unit: unit,
+      price: price === '' || price == null ? null : Number(price)
+    });
+    renderMemberPreviews();
+    return true;
   }
 
   async function addShots(files) {
@@ -684,6 +774,10 @@
         closeLightbox();
         closeOutModal();
         closeCamera();
+        if (el.memberModal) {
+          el.memberModal.classList.add('is-hidden');
+          state.memberGroupId = null;
+        }
       }
     });
     if (el.outModal) {
@@ -725,7 +819,11 @@
     el.error.textContent = '';
     state.editingId = null;
     state.pendingShots = [];
+    state.pendingMembers = [];
     renderShotPreviews();
+    renderMemberPreviews();
+    if (el.groupToggle) el.groupToggle.checked = false;
+    if (el.groupMembers) el.groupMembers.classList.add('is-hidden');
     el.submit.textContent = t('addItem');
     el.cancel.classList.add('is-hidden');
     renderProfileSelect();
@@ -746,7 +844,11 @@
     var radio = el.form.querySelector('input[name="location"][value="' + item.location + '"]');
     if (radio) radio.checked = true;
     state.pendingShots = (item.screenshots || []).slice();
+    state.pendingMembers = (item.children || []).slice();
     renderShotPreviews();
+    renderMemberPreviews();
+    if (el.groupToggle) el.groupToggle.checked = !!item.isGroup;
+    if (el.groupMembers) el.groupMembers.classList.toggle('is-hidden', !item.isGroup);
     el.error.textContent = '';
     el.submit.textContent = t('saveChanges');
     el.cancel.classList.remove('is-hidden');
@@ -769,6 +871,8 @@
       el.defaultCurrency.innerHTML = currencyOptions();
       el.defaultCurrency.value = state.currency;
     }
+    if (el.memberUnit) el.memberUnit.innerHTML = unitOptions();
+    if (el.modalMemberUnit) el.modalMemberUnit.innerHTML = unitOptions();
   }
 
   function applyDateFormat() {
@@ -818,6 +922,8 @@
         expiresAt: expiresAt,
         location: checked ? checked.value : 'fridge',
         profileId: el.profileSelect ? el.profileSelect.value : state.activeProfile,
+        isGroup: !!el.groupToggle.checked,
+        children: el.groupToggle.checked ? state.pendingMembers.slice() : [],
         screenshots: state.pendingShots.slice(),
         lang: state.language,
         notifiedSoon: old ? !!old.notifiedSoon : false,
@@ -846,6 +952,62 @@
 
     el.addShot.addEventListener('click', function () { openCamera('item'); });
     el.chooseShot.addEventListener('click', function () { el.shotInput.click(); });
+
+    el.groupToggle.addEventListener('change', function () {
+      el.groupMembers.classList.toggle('is-hidden', !el.groupToggle.checked);
+    });
+
+    el.addMember.addEventListener('click', function () {
+      var added = addPendingMember(
+        el.memberName.value.trim(),
+        Number(el.memberQty.value),
+        el.memberUnit.value,
+        el.memberPrice.value
+      );
+      if (added) {
+        el.memberName.value = '';
+        el.memberQty.value = '';
+        el.memberPrice.value = '';
+      }
+    });
+
+    el.memberPreviews.addEventListener('click', function (event) {
+      var button = event.target.closest('button[data-remove-member]');
+      if (!button) return;
+      state.pendingMembers.splice(Number(button.getAttribute('data-remove-member')), 1);
+      renderMemberPreviews();
+    });
+
+    el.modalMemberClose.addEventListener('click', function () {
+      el.memberModal.classList.add('is-hidden');
+      state.memberGroupId = null;
+    });
+
+    el.modalMemberAdd.addEventListener('click', async function () {
+      var group = state.items.find(function (entry) { return entry.id === state.memberGroupId; });
+      if (!group) return;
+      var name = el.modalMemberName.value.trim();
+      var qty = Number(el.modalMemberQty.value);
+      if (!name || !(qty > 0)) return;
+      group.children = group.children || [];
+      group.children.push({
+        id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6),
+        name: name,
+        qty: qty,
+        unit: el.modalMemberUnit.value,
+        price: el.modalMemberPrice.value === '' ? null : Number(el.modalMemberPrice.value)
+      });
+      try {
+        await putItem(group);
+        await load();
+        toast(t('memberAdded'));
+      } catch (e) { /* ignore */ }
+      el.modalMemberName.value = '';
+      el.modalMemberQty.value = '';
+      el.modalMemberPrice.value = '';
+      el.memberModal.classList.add('is-hidden');
+      state.memberGroupId = null;
+    });
     el.shotInput.addEventListener('change', function () {
       addShots(Array.prototype.slice.call(el.shotInput.files || []));
       el.shotInput.value = '';
@@ -893,6 +1055,9 @@
       } else if (button.getAttribute('data-act') === 'share') {
         var shared = state.items.find(function (entry) { return entry.id === id; });
         if (shared) shareItem(shared);
+      } else if (button.getAttribute('data-act') === 'member') {
+        state.memberGroupId = id;
+        el.memberModal.classList.remove('is-hidden');
       } else {
         startEdit(id);
       }

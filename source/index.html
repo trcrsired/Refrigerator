@@ -106,6 +106,28 @@
             <select id="profileSelect"></select>
           </div>
 
+          <label class="check-row field">
+            <input type="checkbox" id="groupToggle">
+            <span data-i18n="groupToggle">This is a group / package</span>
+          </label>
+
+          <div class="field is-hidden" id="groupMembers">
+            <span class="field__label" data-i18n="groupMembers">Items in this package</span>
+            <div class="member-list" id="memberPreviews"></div>
+            <div class="grid grid--2">
+              <input id="memberName" type="text" maxlength="80" placeholder="Item name" data-i18n-placeholder="memberNamePlaceholder">
+              <div class="input-row">
+                <input id="memberQty" type="number" min="0" step="any" placeholder="Qty" data-i18n-placeholder="memberQtyPlaceholder">
+                <select id="memberUnit"></select>
+              </div>
+            </div>
+            <div class="input-row">
+              <input id="memberPrice" type="number" min="0" step="any" placeholder="Price (optional)" data-i18n-placeholder="memberPricePlaceholder">
+              <button class="btn btn--ghost" type="button" id="addMember" data-i18n="addMember">Add member</button>
+            </div>
+            <p class="hint" data-i18n="memberHint">Leave a member price empty to estimate it from the package price by weight.</p>
+          </div>
+
           <div class="field">
             <span class="field__label"><span data-i18n="screenshots">Screenshots</span> <small data-i18n="optional">optional</small></span>
             <div class="shots">
@@ -185,6 +207,22 @@
       <div class="modal-actions">
         <button id="outSave" class="btn btn--primary" type="button" data-i18n="save">Save</button>
         <button id="outClose" class="btn btn--ghost" type="button" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox is-hidden" id="memberModal" role="dialog" aria-modal="true">
+    <div class="modal-card" role="document">
+      <h2 data-i18n="addMember">Add member</h2>
+      <input id="modalMemberName" type="text" maxlength="80" placeholder="Item name" data-i18n-placeholder="memberNamePlaceholder">
+      <div class="input-row">
+        <input id="modalMemberQty" type="number" min="0" step="any" placeholder="Qty" data-i18n-placeholder="memberQtyPlaceholder">
+        <select id="modalMemberUnit"></select>
+      </div>
+      <input id="modalMemberPrice" type="number" min="0" step="any" placeholder="Price (optional)" data-i18n-placeholder="memberPricePlaceholder">
+      <div class="modal-actions">
+        <button id="modalMemberAdd" class="btn btn--primary" type="button" data-i18n="addMember">Add member</button>
+        <button id="modalMemberClose" class="btn btn--ghost" type="button" data-i18n="close">Close</button>
       </div>
     </div>
   </div>

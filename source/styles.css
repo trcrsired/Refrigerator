@@ -585,6 +585,29 @@ button:focus-visible {
   background: #000;
 }
 
+/* Groups --------------------------------------------------------------- */
+.tag--group { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); font-weight: 600; }
+
+.member-list, .group-members { display: grid; gap: 6px; }
+
+.member-row, .group-member {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  font-size: .82rem;
+}
+
+.member-row__name, .group-member__name { flex: 1 1 100px; font-weight: 600; overflow-wrap: anywhere; }
+
+.group-members { margin-top: 10px; }
+
+.group-member__price { color: var(--accent-dark); font-weight: 600; }
+
 /* To-buy list ---------------------------------------------------------- */
 .progress {
   height: 8px;
