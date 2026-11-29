@@ -571,6 +571,63 @@ button:focus-visible {
 
 .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 
+/* To-buy list ---------------------------------------------------------- */
+.progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.progress span { display: block; height: 100%; width: 0; background: var(--accent); }
+
+.buy-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.buy-item--done { border-color: var(--accent); background: var(--accent-soft); }
+
+.tick {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--accent-dark);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+}
+
+.buy-item--done .tick { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+.buy-item__body { flex: 1 1 auto; min-width: 0; }
+
+.buy-item__name { font-size: 1rem; overflow-wrap: anywhere; }
+
+.buy-item__tag { font-size: .75rem; color: var(--muted); }
+
+.buy-item__photo { margin-top: 8px; }
+
+.buy-item__photo img {
+  width: 66px;
+  height: 66px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }

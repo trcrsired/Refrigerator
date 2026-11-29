@@ -23,7 +23,7 @@ npm run icons      # regenerate the PNG icons (requires Pillow)
 
 ### Routing
 
-Following the same convention as `pwa-player` (needed by Cloudflare Pages), every non-root HTML page is emitted as a directory route: `source/help/index.html` → `docs/help/index.html` (served at `/help/`), and `source/settings/index.html` → `docs/settings/index.html` (served at `/settings/`). An HTML file named `xxx.html` would likewise become `docs/xxx/index.html`. Links use directory URLs (`./help/`, `./settings/`), and subpages reference assets with `../` plus a `meta[name="app-root"]` hint for the service worker and notification icons, so they work both at a domain root and under a subpath. The root `index.html` stays at `docs/index.html`.
+Following the same convention as `pwa-player` (needed by Cloudflare Pages), every non-root HTML page is emitted as a directory route: `source/help/index.html` → `docs/help/index.html` (served at `/help/`), `source/settings/index.html` → `docs/settings/index.html` (served at `/settings/`), and `source/buy/index.html` → `docs/buy/index.html` (served at `/buy/`). An HTML file named `xxx.html` would likewise become `docs/xxx/index.html`. Links use directory URLs (`./help/`, `./settings/`, `./buy/`), and subpages reference assets with `../` plus a `meta[name="app-root"]` hint for the service worker and notification icons, so they work both at a domain root and under a subpath. The root `index.html` stays at `docs/index.html`.
 
 To deploy on GitHub Pages, publish the `/docs` directory from the `main` branch. Service workers require a secure context (HTTPS or localhost).
 
@@ -40,6 +40,7 @@ To deploy on GitHub Pages, publish the `/docs` directory from the `main` branch.
 - **Backup & restore** — export every profile, item, setting and screenshot as one JSON file with the File System Access API (with a plain download fallback), and restore from a file the same way. "Share backup" and per-item share use the Web Share API with files, so Bluetooth and other system share targets appear where the OS supports them.
 - **Screenshots** — attach up to 8 compressed images per item, preview/remove them in the form, and open them in a lightbox from the item card.
 - **Take out** — a toggle marks an item as removed from storage. It leaves the normal list, appears under the "Taken out" filter, and opens a warning not to put it back (bacteria risk) with a one-tap **Throw away** action. Taken-out items no longer trigger expiry alerts.
+- **To buy** (`/buy/`) — a shopping list scoped to the active profile. Ticking an item launches the camera/photo picker: the item is only marked "in the bag" once a photo is captured and attached, so goods cannot be silently lost. Photos can be viewed in a lightbox, replaced, or cleared with **Undo**. Progress shows how many items are in the bag.
 - **Offline-first** — the service worker precaches the app shell (including Help and Settings), uses network-first for navigation and cache-first for assets, and falls back to the cached page when offline.
 
 ## Notes

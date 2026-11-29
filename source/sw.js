@@ -28,6 +28,8 @@ var ASSETS = [
   './help/index.html',
   './settings/',
   './settings/index.html',
+  './buy/',
+  './buy/index.html',
   './styles.css',
   './i18n.js',
   './app.js',
@@ -186,7 +188,7 @@ function checkExpiry() {
       var changed = false;
 
       items.forEach(function (item) {
-        if (item.takenOut) return;
+        if (item.takenOut || item.kind === 'buy') return;
         var flag = null;
         var title = null;
         var body = null;

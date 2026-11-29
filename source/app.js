@@ -69,7 +69,15 @@
     exportBtn: $('#exportBtn'),
     importBtn: $('#importBtn'),
     importFile: $('#importFile'),
-    shareBtn: $('#shareBtn')
+    shareBtn: $('#shareBtn'),
+    buyForm: $('#buyForm'),
+    buyName: $('#buyName'),
+    buyQty: $('#buyQty'),
+    buyError: $('#buyError'),
+    buyList: $('#buyList'),
+    buyProgress: $('#buyProgress'),
+    buyProgressBar: $('#buyProgressBar'),
+    buyCapture: $('#buyCapture')
   };
 
   var state = {
@@ -85,6 +93,7 @@
     activeProfile: 'default',
     pendingShots: [],
     outItemId: null,
+    captureId: null,
     lastCheck: 0
   };
 
@@ -313,7 +322,13 @@
 
   function visibleItems() {
     return state.items.filter(function (item) {
-      return (item.profileId || 'default') === state.activeProfile;
+      return item.kind !== 'buy' && (item.profileId || 'default') === state.activeProfile;
+    });
+  }
+
+  function buyItems() {
+    return state.items.filter(function (item) {
+      return item.kind === 'buy' && (item.profileId || 'default') === state.activeProfile;
     });
   }
 
@@ -435,6 +450,7 @@
     });
     state.items = all;
     render();
+    renderBuy();
   }
 
   /* ---------- screenshots ---------- */
@@ -1094,6 +1110,131 @@
     renderProfiles();
   }
 
+  /* ---------- to-buy page ---------- */
+
+  function renderBuy() {
+    if (!el.buyList) return;
+    var items = buyItems();
+    var done = items.filter(function (item) { return !!item.checked; }).length;
+    if (el.buyProgress) el.buyProgress.textContent = t('buyProgress', { n: done, total: items.length });
+    if (el.buyProgressBar && el.buyProgressBar.firstElementChild) {
+      el.buyProgressBar.firstElementChild.style.width = (items.length ? Math.round(done / items.length * 100) : 0) + '%';
+    }
+
+    if (!items.length) {
+      el.buyList.innerHTML = '<div class="empty"><strong>' + esc(t('emptyTitle')) + '</strong>' + esc(t('buyEmpty')) + '</div>';
+      return;
+    }
+
+    el.buyList.innerHTML = items.map(function (item) {
+      var id = esc(item.id);
+      var name = esc(item.name);
+      var checked = !!item.checked;
+      var photo = item.shot
+        ? '<p class="buy-item__photo"><img src="' + esc(item.shot) + '" alt="" data-buy-photo="' + id + '"></p>'
+        : '';
+      var label = checked ? t('inBag') : t('putInBag');
+      return '<article class="buy-item' + (checked ? ' buy-item--done' : '') + '" data-id="' + id + '">' +
+        '<button class="tick" type="button" data-buy="tick" data-id="' + id + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + (checked ? '✓' : '') + '</button>' +
+        '<div class="buy-item__body">' +
+          '<h3 class="buy-item__name">' + name + '</h3>' +
+          (item.qty ? '<span class="buy-item__tag">' + esc(item.qty) + '</span>' : '') +
+          (checked ? '<span class="tag">' + esc(t('inBag')) + '</span>' : '') +
+          photo +
+        '</div>' +
+        '<span class="item__actions">' +
+          '<button class="icon-btn" type="button" data-buy="photo" data-id="' + id + '" aria-label="' + esc(t('takePhoto')) + '" title="' + esc(t('takePhoto')) + '">📷</button>' +
+          (checked ? '<button class="icon-btn" type="button" data-buy="reset" data-id="' + id + '" aria-label="' + esc(t('resetBuy')) + '" title="' + esc(t('resetBuy')) + '">↺</button>' : '') +
+          '<button class="icon-btn icon-btn--danger" type="button" data-buy="del" data-id="' + id + '" aria-label="' + esc(t('deleteLabel')) + '" title="' + esc(t('deleteLabel')) + '">✕</button>' +
+        '</span>' +
+      '</article>';
+    }).join('');
+  }
+
+  function initBuy() {
+    renderBuy();
+
+    el.buyForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      el.buyError.textContent = '';
+      var name = el.buyName.value.trim();
+      if (!name) {
+        el.buyError.textContent = t('errName');
+        return;
+      }
+      var item = {
+        id: window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'b' + Date.now() + Math.random().toString(36).slice(2),
+        kind: 'buy',
+        name: name,
+        qty: el.buyQty.value.trim(),
+        checked: false,
+        shot: null,
+        createdAt: Date.now(),
+        profileId: state.activeProfile,
+        lang: state.language
+      };
+      try {
+        await putItem(item);
+      } catch (e) {
+        el.buyError.textContent = t('errSave');
+        return;
+      }
+      el.buyName.value = '';
+      el.buyQty.value = '';
+      await load();
+    });
+
+    el.buyList.addEventListener('click', function (event) {
+      var image = event.target.closest('img[data-buy-photo]');
+      if (image) {
+        var photoItem = state.items.find(function (entry) { return entry.id === image.getAttribute('data-buy-photo'); });
+        if (photoItem && photoItem.shot) openLightbox(photoItem.shot);
+        return;
+      }
+      var button = event.target.closest('button[data-buy]');
+      if (!button) return;
+      var id = button.getAttribute('data-id');
+      var action = button.getAttribute('data-buy');
+      var item = state.items.find(function (entry) { return entry.id === id; });
+      if (!item) return;
+
+      if (action === 'tick' || action === 'photo') {
+        state.captureId = id;
+        el.buyCapture.click();
+      } else if (action === 'reset') {
+        if (!window.confirm(t('resetBuyConfirm'))) return;
+        item.checked = false;
+        item.shot = null;
+        putItem(item).then(load).catch(function () { /* ignore */ });
+      } else if (action === 'del') {
+        if (!window.confirm(t('deleteConfirm'))) return;
+        deleteItem(id).then(load).catch(function () { /* ignore */ });
+      }
+    });
+
+    el.buyCapture.addEventListener('change', async function () {
+      var file = el.buyCapture.files && el.buyCapture.files[0];
+      var id = state.captureId;
+      el.buyCapture.value = '';
+      state.captureId = null;
+      if (!file || !id) return;
+      var item = state.items.find(function (entry) { return entry.id === id; });
+      if (!item) return;
+      try {
+        item.shot = await compressImage(file);
+        item.checked = true;
+        item.checkedAt = Date.now();
+        await putItem(item);
+        await load();
+        toast(t('photoSaved'));
+      } catch (e) {
+        toast(t('errImage'));
+      }
+    });
+
+    el.buyCapture.addEventListener('cancel', function () { toast(t('photoRequired')); });
+  }
+
   /* ---------- boot ---------- */
 
   async function boot() {
@@ -1109,6 +1250,7 @@
     initLightbox();
     if (el.form) initMain();
     if (el.profileList) initSettings();
+    if (el.buyForm) initBuy();
     await load();
 
     if ('serviceWorker' in navigator) {
