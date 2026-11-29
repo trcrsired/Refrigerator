@@ -109,7 +109,8 @@
           <div class="field">
             <span class="field__label"><span data-i18n="screenshots">Screenshots</span> <small data-i18n="optional">optional</small></span>
             <div class="shots">
-              <button class="btn btn--ghost" type="button" id="addShot" data-i18n="addScreenshot">Add screenshot</button>
+              <button class="btn btn--ghost" type="button" id="addShot" data-i18n="takePhoto">Take photo</button>
+              <button class="btn btn--ghost" type="button" id="chooseShot" data-i18n="chooseFile">Use local image</button>
               <input type="file" id="shotInput" accept="image/*" multiple hidden>
               <div class="shots__grid" id="shotPreviews"></div>
             </div>
@@ -176,10 +177,26 @@
   <div class="lightbox is-hidden" id="outModal" role="dialog" aria-modal="true">
     <div class="modal-card" role="document">
       <h2 data-i18n="outWarningTitle">Do not put it back</h2>
-      <p data-i18n="outWarningBody">Once food has been taken out, bacteria can grow quickly. Throw it away — do not return it to the fridge. Try to buy less next time.</p>
+      <p data-i18n="outWarningBody">Once food has been taken off, bacteria can grow quickly. Do not return it to the fridge. Try to buy less next time. The item stays in your history so you can see what was wasted.</p>
+      <label class="check-row">
+        <input type="checkbox" id="wastedToggle" checked>
+        <span data-i18n="wastedToggle">This item was wasted</span>
+      </label>
       <div class="modal-actions">
-        <button id="outDiscard" class="btn btn--danger" type="button" data-i18n="throwAway">Throw away</button>
+        <button id="outSave" class="btn btn--primary" type="button" data-i18n="save">Save</button>
         <button id="outClose" class="btn btn--ghost" type="button" data-i18n="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox is-hidden" id="cameraModal" role="dialog" aria-modal="true">
+    <div class="modal-card camera-card" role="document">
+      <h2 data-i18n="cameraTitle">Take a photo</h2>
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <canvas id="cameraCanvas" hidden></canvas>
+      <div class="modal-actions">
+        <button id="cameraCapture" class="btn btn--primary" type="button" data-i18n="capture">Capture</button>
+        <button id="cameraClose" class="btn btn--ghost" type="button" data-i18n="close">Close</button>
       </div>
     </div>
   </div>

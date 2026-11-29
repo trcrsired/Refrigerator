@@ -57,10 +57,22 @@
     </footer>
   </div>
 
-  <input type="file" id="buyCapture" accept="image/*" capture="environment" hidden>
+  <input type="file" id="buyCapture" accept="image/*" hidden>
   <div class="lightbox is-hidden" id="lightbox" role="dialog" aria-modal="true">
     <button type="button" id="lightboxClose" aria-label="Close">✕</button>
     <img id="lightboxImg" alt="">
+  </div>
+
+  <div class="lightbox is-hidden" id="cameraModal" role="dialog" aria-modal="true">
+    <div class="modal-card camera-card" role="document">
+      <h2 data-i18n="cameraTitle">Take a photo</h2>
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <canvas id="cameraCanvas" hidden></canvas>
+      <div class="modal-actions">
+        <button id="cameraCapture" class="btn btn--primary" type="button" data-i18n="capture">Capture</button>
+        <button id="cameraClose" class="btn btn--ghost" type="button" data-i18n="close">Close</button>
+      </div>
+    </div>
   </div>
 
   <script defer src="../i18n.js"></script>

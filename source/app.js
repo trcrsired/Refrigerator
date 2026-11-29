@@ -59,8 +59,9 @@
     lightboxImg: $('#lightboxImg'),
     lightboxClose: $('#lightboxClose'),
     outModal: $('#outModal'),
-    outDiscard: $('#outDiscard'),
+    outSave: $('#outSave'),
     outClose: $('#outClose'),
+    wastedToggle: $('#wastedToggle'),
     themeGroup: $('#themeGroup'),
     languageGroup: $('#languageGroup'),
     profileList: $('#profileList'),
@@ -77,7 +78,14 @@
     buyList: $('#buyList'),
     buyProgress: $('#buyProgress'),
     buyProgressBar: $('#buyProgressBar'),
-    buyCapture: $('#buyCapture')
+    buyCapture: $('#buyCapture'),
+    defaultCurrency: $('#defaultCurrency'),
+    cameraModal: $('#cameraModal'),
+    cameraVideo: $('#cameraVideo'),
+    cameraCanvas: $('#cameraCanvas'),
+    cameraCapture: $('#cameraCapture'),
+    cameraClose: $('#cameraClose'),
+    chooseShot: $('#chooseShot')
   };
 
   var state = {
@@ -89,6 +97,9 @@
     dateFormat: 'iso',
     theme: 'system',
     language: 'en',
+    currency: 'USD',
+    cameraMode: null,
+    cameraStream: null,
     profiles: [],
     activeProfile: 'default',
     pendingShots: [],
@@ -146,6 +157,9 @@
       state.theme = settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : 'system';
       state.language = settings.language === 'zh' ? 'zh' : 'en';
       state.activeProfile = settings.activeProfile || 'default';
+      if (CURRENCIES.some(function (entry) { return entry[0] === settings.currency; })) {
+        state.currency = settings.currency;
+      }
     } catch (e) { /* defaults */ }
 
     state.dateFormat = localStorage.getItem('fridge.dateFormat') === 'unix' ? 'unix' : 'iso';
@@ -167,7 +181,8 @@
     localStorage.setItem('fridge.settings', JSON.stringify({
       theme: state.theme,
       language: state.language,
-      activeProfile: state.activeProfile
+      activeProfile: state.activeProfile,
+      currency: state.currency
     }));
     localStorage.setItem('fridge.profiles', JSON.stringify(state.profiles));
     localStorage.setItem('fridge.dateFormat', state.dateFormat);
@@ -207,6 +222,17 @@
     } catch (e) {
       return amount.toFixed(2) + ' ' + code;
     }
+  }
+
+  function sumValues(items) {
+    var totals = {};
+    items.forEach(function (item) {
+      var code = item.currency || 'USD';
+      totals[code] = (totals[code] || 0) + Number(item.price || 0);
+    });
+    var codes = Object.keys(totals);
+    if (!codes.length) return money(0, state.currency);
+    return codes.map(function (code) { return money(totals[code], code); }).join(' · ');
   }
 
   function pricePerKg(item) {
@@ -345,17 +371,28 @@
   function renderStats(items) {
     if (!el.stats) return;
     var stored = items.filter(function (item) { return !item.takenOut; });
-    var out = items.length - stored.length;
+    var off = items.length - stored.length;
+    var wasted = items.filter(function (item) { return !!item.wasted; });
     var now = Date.now();
     var soon = stored.filter(function (item) {
       return item.expiresAt > now && item.expiresAt - now <= 3 * DAY;
     }).length;
     var expired = stored.filter(function (item) { return item.expiresAt <= now; }).length;
+
+    function stat(value, label, cls) {
+      return '<div class="stat' + (cls ? ' ' + cls : '') + '"><span class="stat__n">' + esc(value) +
+        '</span><span class="stat__l">' + esc(label) + '</span></div>';
+    }
+
     el.stats.innerHTML =
-      '<div class="stat"><span class="stat__n">' + stored.length + '</span><span class="stat__l">' + esc(t('statItems')) + '</span></div>' +
-      '<div class="stat stat--warn"><span class="stat__n">' + soon + '</span><span class="stat__l">' + esc(t('statSoon')) + '</span></div>' +
-      '<div class="stat stat--danger"><span class="stat__n">' + expired + '</span><span class="stat__l">' + esc(t('statExpired')) + '</span></div>' +
-      '<div class="stat stat--danger"><span class="stat__n">' + out + '</span><span class="stat__l">' + esc(t('statOut')) + '</span></div>';
+      stat(String(stored.length), t('statItems')) +
+      stat(sumValues(stored), t('currentValue'), 'stat--value') +
+      stat(sumValues(items), t('accumulatedValue'), 'stat--value') +
+      stat(String(soon), t('statSoon'), 'stat--warn') +
+      stat(String(expired), t('statExpired'), 'stat--danger') +
+      stat(String(off), t('statOut'), 'stat--danger') +
+      stat(String(wasted.length), t('statWasted'), 'stat--danger') +
+      stat(sumValues(wasted), t('wastedValue'), 'stat--danger stat--value');
   }
 
   function itemHTML(item) {
@@ -375,13 +412,14 @@
       : '';
     var out = !!item.takenOut;
     var badge = out
-      ? '<span class="tag out-badge">' + esc(t('takenOut')) + '</span>'
+      ? '<span class="tag out-badge">' + esc(t('takenOut')) + '</span>' +
+        (item.wasted ? '<span class="tag out-badge">' + esc(t('wasted')) + '</span>' : '')
       : '<span class="tag tag--' + loc + '">' + esc(locationLabel(loc)) + '</span>';
     var note = out ? '<p class="out-note">' + esc(t('outNotice')) + '</p>' : '';
     var outButton = out
       ? ''
       : '<button class="icon-btn" type="button" data-act="out" data-id="' + id + '" aria-label="' + esc(t('takeOut')) + '" title="' + esc(t('takeOut')) + '">⇥</button>';
-    var deleteLabel = out ? t('throwAway') : t('deleteLabel');
+    var deleteLabel = t('deleteLabel');
 
     return '<article class="item' + (exp.expired ? ' item--expired' : '') + (out ? ' item--out' : '') + '" data-id="' + id + '">' +
       '<div class="item__top">' +
@@ -498,6 +536,100 @@
     renderShotPreviews();
   }
 
+  /* ---------- camera capture ---------- */
+
+  function stopCamera() {
+    if (state.cameraStream) {
+      state.cameraStream.getTracks().forEach(function (track) { track.stop(); });
+      state.cameraStream = null;
+    }
+    if (el.cameraVideo) el.cameraVideo.srcObject = null;
+  }
+
+  function closeCamera() {
+    if (!el.cameraModal) return;
+    stopCamera();
+    el.cameraModal.classList.add('is-hidden');
+    state.cameraMode = null;
+    state.captureId = null;
+  }
+
+  async function openCamera(mode, id) {
+    if (!el.cameraModal) return;
+    state.cameraMode = mode;
+    state.captureId = id || null;
+    el.cameraModal.classList.remove('is-hidden');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast(t('cameraUnavailable'));
+      return;
+    }
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      if (state.cameraMode === null) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        return;
+      }
+      state.cameraStream = stream;
+      el.cameraVideo.srcObject = stream;
+      try { await el.cameraVideo.play(); } catch (e) { /* autoplay may be blocked */ }
+    } catch (e) {
+      toast(t('cameraUnavailable'));
+    }
+  }
+
+  async function capturePhoto() {
+    if (!el.cameraVideo || !el.cameraCanvas) return;
+    var video = el.cameraVideo;
+    if (!video.videoWidth || !video.videoHeight) {
+      toast(t('cameraUnavailable'));
+      return;
+    }
+    var max = 1280;
+    var scale = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
+    var canvas = el.cameraCanvas;
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    var data = canvas.toDataURL('image/webp', 0.8);
+    if (data.indexOf('data:image/webp') !== 0) data = canvas.toDataURL('image/jpeg', 0.8);
+
+    var mode = state.cameraMode;
+    var id = state.captureId;
+    closeCamera();
+
+    if (mode === 'item') {
+      if (state.pendingShots.length < MAX_SHOTS) state.pendingShots.push(data);
+      renderShotPreviews();
+      return;
+    }
+    if (mode === 'buy' && id) {
+      var item = state.items.find(function (entry) { return entry.id === id; });
+      if (!item) return;
+      item.shot = data;
+      item.checked = true;
+      item.checkedAt = Date.now();
+      try {
+        await putItem(item);
+        await load();
+        toast(t('photoSaved'));
+      } catch (e) {
+        toast(t('errSave'));
+      }
+    }
+  }
+
+  function initCamera() {
+    if (!el.cameraModal) return;
+    el.cameraCapture.addEventListener('click', capturePhoto);
+    el.cameraClose.addEventListener('click', closeCamera);
+    el.cameraModal.addEventListener('click', function (event) {
+      if (event.target === el.cameraModal) closeCamera();
+    });
+  }
+
   /* ---------- lightbox ---------- */
 
   function openLightbox(src) {
@@ -521,6 +653,8 @@
   function openOutModal(id) {
     if (!el.outModal) return;
     state.outItemId = id;
+    var item = state.items.find(function (entry) { return entry.id === id; });
+    if (el.wastedToggle && item) el.wastedToggle.checked = !!item.wasted;
     el.outModal.classList.remove('is-hidden');
   }
 
@@ -529,6 +663,7 @@
     if (!item || item.takenOut) return;
     item.takenOut = true;
     item.takenOutAt = Date.now();
+    item.wasted = true;
     try {
       await putItem(item);
     } catch (e) {
@@ -548,17 +683,23 @@
       if (event.key === 'Escape') {
         closeLightbox();
         closeOutModal();
+        closeCamera();
       }
     });
     if (el.outModal) {
       el.outClose.addEventListener('click', closeOutModal);
-      el.outDiscard.addEventListener('click', async function () {
+      el.outSave.addEventListener('click', async function () {
         var id = state.outItemId;
+        var wasted = el.wastedToggle ? !!el.wastedToggle.checked : true;
         closeOutModal();
         if (!id) return;
+        var item = state.items.find(function (entry) { return entry.id === id; });
+        if (!item) return;
+        item.wasted = wasted;
         try {
-          await deleteItem(id);
+          await putItem(item);
           await load();
+          toast(t('wasteSaved'));
         } catch (e) { /* ignore */ }
       });
       el.outModal.addEventListener('click', function (event) {
@@ -580,7 +721,7 @@
     var now = Date.now();
     el.added.value = formatDate(now);
     el.expires.value = formatDate(now + 7 * DAY);
-    el.currency.value = 'USD';
+    el.currency.value = state.currency;
     el.error.textContent = '';
     state.editingId = null;
     state.pendingShots = [];
@@ -613,12 +754,21 @@
     el.form.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  function buildCurrencies() {
-    if (!el.currency) return;
-    el.currency.innerHTML = CURRENCIES.map(function (entry) {
+  function currencyOptions() {
+    return CURRENCIES.map(function (entry) {
       return '<option value="' + entry[0] + '">' + entry[0] + ' · ' + entry[1] + '</option>';
     }).join('');
-    el.currency.value = 'USD';
+  }
+
+  function buildCurrencies() {
+    if (el.currency) {
+      el.currency.innerHTML = currencyOptions();
+      el.currency.value = state.currency;
+    }
+    if (el.defaultCurrency) {
+      el.defaultCurrency.innerHTML = currencyOptions();
+      el.defaultCurrency.value = state.currency;
+    }
   }
 
   function applyDateFormat() {
@@ -694,7 +844,8 @@
       });
     });
 
-    el.addShot.addEventListener('click', function () { el.shotInput.click(); });
+    el.addShot.addEventListener('click', function () { openCamera('item'); });
+    el.chooseShot.addEventListener('click', function () { el.shotInput.click(); });
     el.shotInput.addEventListener('change', function () {
       addShots(Array.prototype.slice.call(el.shotInput.files || []));
       el.shotInput.value = '';
@@ -901,7 +1052,8 @@
         theme: state.theme,
         language: state.language,
         activeProfile: state.activeProfile,
-        dateFormat: state.dateFormat
+        dateFormat: state.dateFormat,
+        currency: state.currency
       },
       profiles: state.profiles.slice(),
       items: await getAll()
@@ -980,6 +1132,7 @@
     state.theme = settings.theme === 'light' || settings.theme === 'dark' ? settings.theme : 'system';
     state.language = settings.language === 'zh' ? 'zh' : 'en';
     state.dateFormat = settings.dateFormat === 'unix' ? 'unix' : 'iso';
+    state.currency = CURRENCIES.some(function (entry) { return entry[0] === settings.currency; }) ? settings.currency : 'USD';
     state.activeProfile = state.profiles.some(function (profile) { return profile.id === settings.activeProfile; })
       ? settings.activeProfile
       : state.profiles[0].id;
@@ -1052,6 +1205,11 @@
       state.theme = el.themeGroup.querySelector('input:checked').value;
       saveLocalSettings();
       applyTheme();
+    });
+
+    el.defaultCurrency.addEventListener('change', function () {
+      state.currency = el.defaultCurrency.value;
+      saveLocalSettings();
     });
 
     el.languageGroup.addEventListener('change', async function () {
@@ -1143,7 +1301,7 @@
           photo +
         '</div>' +
         '<span class="item__actions">' +
-          '<button class="icon-btn" type="button" data-buy="photo" data-id="' + id + '" aria-label="' + esc(t('takePhoto')) + '" title="' + esc(t('takePhoto')) + '">📷</button>' +
+          '<button class="icon-btn" type="button" data-buy="photo" data-id="' + id + '" aria-label="' + esc(t('chooseFile')) + '" title="' + esc(t('chooseFile')) + '">🖼</button>' +
           (checked ? '<button class="icon-btn" type="button" data-buy="reset" data-id="' + id + '" aria-label="' + esc(t('resetBuy')) + '" title="' + esc(t('resetBuy')) + '">↺</button>' : '') +
           '<button class="icon-btn icon-btn--danger" type="button" data-buy="del" data-id="' + id + '" aria-label="' + esc(t('deleteLabel')) + '" title="' + esc(t('deleteLabel')) + '">✕</button>' +
         '</span>' +
@@ -1198,7 +1356,9 @@
       var item = state.items.find(function (entry) { return entry.id === id; });
       if (!item) return;
 
-      if (action === 'tick' || action === 'photo') {
+      if (action === 'tick') {
+        openCamera('buy', id);
+      } else if (action === 'photo') {
         state.captureId = id;
         el.buyCapture.click();
       } else if (action === 'reset') {
@@ -1248,6 +1408,7 @@
     updateAlertsUI();
     initNotifications();
     initLightbox();
+    initCamera();
     if (el.form) initMain();
     if (el.profileList) initSettings();
     if (el.buyForm) initBuy();
